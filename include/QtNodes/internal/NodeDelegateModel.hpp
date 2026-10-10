@@ -6,7 +6,10 @@
 #include "NodeStyle.hpp"
 #include "Serializable.hpp"
 #include <QtGui/QColor>
-#include <QtWidgets/QWidget>
+// QWidget is not used by the model half. Keep a forward declaration to avoid
+// pulling QtWidgets headers into QtNodesCore. The GUI side may still reference
+// QWidget in implementations, but it links QtWidgets directly.
+class QWidget;
 
 namespace QtNodes {
 
