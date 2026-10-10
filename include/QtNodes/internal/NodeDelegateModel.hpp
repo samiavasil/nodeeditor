@@ -10,6 +10,7 @@
 // pulling QtWidgets headers into QtNodesCore. The GUI side may still reference
 // QWidget in implementations, but it links QtWidgets directly.
 class QWidget;
+Q_DECLARE_OPAQUE_POINTER(QWidget*)
 
 namespace QtNodes {
 
