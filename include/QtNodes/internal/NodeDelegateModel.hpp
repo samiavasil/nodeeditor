@@ -11,6 +11,7 @@
 // QWidget in implementations, but it links QtWidgets directly.
 class QWidget;
 Q_DECLARE_OPAQUE_POINTER(QWidget*)
+Q_DECLARE_METATYPE(QWidget*)
 
 namespace QtNodes {
 
