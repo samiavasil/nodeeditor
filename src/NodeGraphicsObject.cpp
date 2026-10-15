@@ -11,7 +11,6 @@
 #include "StyleCollection.hpp"
 #include "UndoCommands.hpp"
 #include <QString>
-#include <QDebug>
 #include <QGuiApplication>
 #include <QScreen>
 #include <QWindow>
@@ -53,12 +52,24 @@ bool isTopLevelWidgetAlreadyInFront(QWidget *topLevel)
 
 void bringDetachedWindowToFront(QWidget *detachedWidget)
 {
-    if (!detachedWidget || !detachedWidget->isVisible())
+    if (!detachedWidget)
         return;
 
     QWidget *topLevel = detachedWidget->window();
     if (!topLevel)
         return;
+
+    // A detached node widget can end up hidden rather than deleted
+    // (setWidgetEmbedded(false) clears WA_DeleteOnClose, so closing it only
+    // hides it; setWindowFlags() also hides a window). Returning early on
+    // !isVisible() made hover a permanent no-op once that happened — which is
+    // exactly why hovering the node stopped showing the widget. The whole point
+    // of this helper is to bring it back, so show it again first.
+    if (topLevel->isHidden() || !topLevel->isVisible())
+        topLevel->show();
+
+    if (topLevel->windowState().testFlag(Qt::WindowMinimized))
+        topLevel->showNormal();
 
     // Avoid expensive flag toggling when already front-most, but still issue a lightweight
     // raise so stale stacking state cannot lock us out after the first hover.
@@ -71,9 +82,6 @@ void bringDetachedWindowToFront(QWidget *detachedWidget)
 
         return;
     }
-
-    if (topLevel->windowState().testFlag(Qt::WindowMinimized))
-        topLevel->showNormal();
 
     Qt::WindowFlags const flags = topLevel->windowFlags();
 
@@ -193,6 +201,17 @@ void NodeGraphicsObject::setWidgetEmbedded(bool embed)
             delete _proxyWidget;
             _proxyWidget = nullptr;
         }
+
+        // QGraphicsProxyWidget::setWidget() only accepts a toplevel widget (or a
+        // child of an already-embedded widget). A widget that was shown inside
+        // the layout-designer preview still has a plain QWidget parent, so
+        // setWidget() would refuse it ("cannot embed widget ... which is not a
+        // toplevel widget") and leave the node body empty — the layout designer
+        // hands node widgets back in exactly this state. Detach it to a
+        // top-level first; setWidget() then reparents it and clears the window
+        // flag as part of the proper window -> child transition.
+        if (widget->parentWidget() != nullptr)
+            widget->setParent(nullptr, Qt::Window);
 
         widget->hide();
         widget->setWindowFlag(Qt::Window, false);
@@ -319,14 +338,6 @@ void NodeGraphicsObject::setWidgetEmbedded(bool embed)
             detachedWidget->showNormal();
             detachedWidget->raise();
             detachedWidget->activateWindow();
-
-            qDebug() << "DEEMBED widget:" << detachedWidget->metaObject()->className()
-                     << "visible=" << detachedWidget->isVisible()
-                     << "hidden=" << detachedWidget->isHidden()
-                     << "geom=" << detachedWidget->geometry()
-                     << "sizeHint=" << detachedWidget->sizeHint()
-                     << "flags=" << detachedWidget->windowFlags()
-                     << "state=" << detachedWidget->windowState();
         }
     }
 
