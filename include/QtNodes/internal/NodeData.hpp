@@ -4,10 +4,36 @@
 
 #include <QtCore/QObject>
 #include <QtCore/QString>
+#include <QtCore/QVariant>
 
 #include "Export.hpp"
 
+class QWidget;
+
 namespace QtNodes {
+
+/**
+ * The `NodeRole::Widget` payload is an opaque handle to the widget a delegate
+ * model owns. QtNodesCore does not link QtWidgets and only forward-declares
+ * `QWidget`, so the pointer travels as `void *` instead of `QWidget *`.
+ *
+ * Declaring `QWidget *` as a metatype in the core (Q_DECLARE_OPAQUE_POINTER +
+ * Q_DECLARE_METATYPE) makes QtNodesCore register `"QWidget*"` with TypeFlags
+ * 0x104, while QtWidgets itself registers the very same name as a QObject
+ * pointer (0x10c). Qt5 treats that flag mismatch as a fatal binary-compatibility
+ * break (`QMetaType::registerType: Binary compatibility break`), so the core
+ * must never touch the `QWidget *` metatype. GUI translation units still get
+ * Qt's own, consistent registration for `QWidget *`.
+ */
+inline QVariant widgetRoleData(QWidget *widget)
+{
+    return QVariant::fromValue(static_cast<void *>(widget));
+}
+
+inline QWidget *widgetFromRoleData(const QVariant &data)
+{
+    return static_cast<QWidget *>(data.value<void *>());
+}
 
 /**
  * `id` represents an internal unique data type for the given port.

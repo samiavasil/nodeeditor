@@ -294,7 +294,7 @@ QVariant DataFlowGraphModel::nodeData(NodeId nodeId, NodeRole role) const
 
     case NodeRole::Widget: {
         auto *w = model->embeddedWidget();
-        result = QVariant::fromValue(w);
+        result = widgetRoleData(w);
     } break;
 
     case NodeRole::ValidationState: {

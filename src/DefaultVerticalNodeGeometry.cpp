@@ -44,7 +44,7 @@ void DefaultVerticalNodeGeometry::recomputeSize(NodeId const nodeId) const
 {
     unsigned int height = _portSpacing; // maxHorizontalPortsExtent(nodeId);
 
-    if (auto w = _graphModel.nodeData<QWidget *>(nodeId, NodeRole::Widget)) {
+    if (auto *w = widgetFromRoleData(_graphModel.nodeData(nodeId, NodeRole::Widget))) {
         height = std::max(height, static_cast<unsigned int>(w->height()));
     }
 
@@ -81,7 +81,7 @@ void DefaultVerticalNodeGeometry::recomputeSize(NodeId const nodeId) const
 
     unsigned int width = std::max(totalInPortsWidth, totalOutPortsWidth);
 
-    if (auto w = _graphModel.nodeData<QWidget *>(nodeId, NodeRole::Widget)) {
+    if (auto *w = widgetFromRoleData(_graphModel.nodeData(nodeId, NodeRole::Widget))) {
         width = std::max(width, static_cast<unsigned int>(w->width()));
     }
 
@@ -228,7 +228,7 @@ QPointF DefaultVerticalNodeGeometry::widgetPosition(NodeId const nodeId) const
     if (_graphModel.nodeData<bool>(nodeId, NodeRole::LabelVisible))
         captionHeight += labelRect(nodeId).height() + _portSpacing / 2;
 
-    if (auto w = _graphModel.nodeData<QWidget *>(nodeId, NodeRole::Widget)) {
+    if (auto *w = widgetFromRoleData(_graphModel.nodeData(nodeId, NodeRole::Widget))) {
         // If the widget wants to use as much vertical space as possible,
         // place it immediately after the caption.
         if (w->sizePolicy().verticalPolicy() & QSizePolicy::ExpandFlag) {

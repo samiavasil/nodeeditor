@@ -164,7 +164,7 @@ void NodeGraphicsObject::updateQWidgetEmbedPos()
 
 bool NodeGraphicsObject::hasWidget() const
 {
-    return _graphModel.nodeData(_nodeId, NodeRole::Widget).value<QWidget *>() != nullptr;
+    return widgetFromRoleData(_graphModel.nodeData(_nodeId, NodeRole::Widget)) != nullptr;
 }
 
 bool NodeGraphicsObject::isWidgetEmbedded() const
@@ -178,7 +178,7 @@ void NodeGraphicsObject::setWidgetEmbedded(bool embed)
     if (!scenePtr)
         return;
 
-    auto *widget = _graphModel.nodeData(_nodeId, NodeRole::Widget).value<QWidget *>();
+    auto *widget = widgetFromRoleData(_graphModel.nodeData(_nodeId, NodeRole::Widget));
     if (!widget)
         return;
 
@@ -499,7 +499,7 @@ void NodeGraphicsObject::mouseMoveEvent(QGraphicsSceneMouseEvent *event)
     if (_nodeState.resizing()) {
         auto diff = event->pos() - event->lastPos();
 
-        if (auto w = _graphModel.nodeData<QWidget *>(_nodeId, NodeRole::Widget)) {
+        if (auto *w = widgetFromRoleData(_graphModel.nodeData(_nodeId, NodeRole::Widget))) {
             prepareGeometryChange();
             auto oldSize = w->size();
 
@@ -613,7 +613,7 @@ void NodeGraphicsObject::hoverEnterEvent(QGraphicsSceneHoverEvent *event)
     setZValue(1.0);
 
     if (!isWidgetEmbedded()) {
-        auto *detachedWidget = _graphModel.nodeData(_nodeId, NodeRole::Widget).value<QWidget *>();
+        auto *detachedWidget = widgetFromRoleData(_graphModel.nodeData(_nodeId, NodeRole::Widget));
         bringDetachedWindowToFront(detachedWidget);
 
     }

@@ -8,10 +8,10 @@
 #include <QtGui/QColor>
 // QWidget is not used by the model half. Keep a forward declaration to avoid
 // pulling QtWidgets headers into QtNodesCore. The GUI side may still reference
-// QWidget in implementations, but it links QtWidgets directly.
+// QWidget in implementations, but it links QtWidgets directly. The Widget node
+// role carries the pointer as an opaque void* (see widgetRoleData() in
+// NodeData.hpp) so the core never registers the QWidget* metatype.
 class QWidget;
-Q_DECLARE_OPAQUE_POINTER(QWidget*)
-Q_DECLARE_METATYPE(QWidget*)
 
 namespace QtNodes {
 
