@@ -3,12 +3,41 @@
 #include "ConnectionIdHash.hpp"
 #include "Definitions.hpp"
 
+// REQ-SW-PL-112: generic typed container used by the T -> Array<T>(1) wrap.
+#include <QtNodes/ArrayData>
+
 #include <QJsonArray>
 
 #include <stack>
 #include <stdexcept>
 
 namespace QtNodes {
+
+namespace {
+
+/// REQ-SW-PL-112: the graph allows a scalar output T to feed an input Array<T>
+/// (auto-wrap on delivery). This is the only implicit type adaptation; the
+/// reverse (Array<T> -> T) is never allowed (connectionPossible rejects it).
+QVariant adaptPortDataForInput(QVariant const &raw,
+                               NodeDataType const &outType,
+                               NodeDataType const &inType)
+{
+    const QString prefix = QStringLiteral("array:");
+    if (outType.id.isEmpty() || outType.id == inType.id)
+        return raw;
+    if (!(inType.id.startsWith(prefix) && outType.id == inType.id.mid(prefix.size())))
+        return raw;
+
+    auto data = raw.value<std::shared_ptr<NodeData>>();
+    if (!data)
+        return QVariant{};
+    // Store as shared_ptr<NodeData> (not shared_ptr<ArrayData>): setPortData()
+    // reads the variant back as shared_ptr<NodeData>.
+    std::shared_ptr<NodeData> wrapped = ArrayData::wrap(data);
+    return QVariant::fromValue(wrapped);
+}
+
+} // namespace
 
 DataFlowGraphModel::DataFlowGraphModel(std::shared_ptr<NodeDelegateModelRegistry> registry)
     : _registry(std::move(registry))
@@ -150,7 +179,17 @@ bool DataFlowGraphModel::connectionPossible(ConnectionId const connectionId) con
         return connected.empty() || (policy == ConnectionPolicy::Many);
     };
 
-    bool const basicChecks = getDataType(PortType::Out).id == getDataType(PortType::In).id
+    auto typeCompatible = [](QtNodes::NodeDataType const &out,
+                             QtNodes::NodeDataType const &in) -> bool {
+        if (out.id == in.id)
+            return true;
+        // REQ-SW-PL-112: allow scalar T -> Array<T> (auto-wrap on delivery).
+        // The reverse (Array<T> -> T) is intentionally NOT allowed.
+        const QString prefix = QStringLiteral("array:");
+        return in.id.startsWith(prefix) && out.id == in.id.mid(prefix.size());
+    };
+
+    bool const basicChecks = typeCompatible(getDataType(PortType::Out), getDataType(PortType::In))
                              && portVacant(PortType::Out) && portVacant(PortType::In)
                              && checkPortBounds(PortType::Out) && checkPortBounds(PortType::In);
 
@@ -199,10 +238,21 @@ void DataFlowGraphModel::addConnection(ConnectionId const connectionId)
                                                   connectionId.outPortIndex,
                                                   PortRole::Data);
 
+    const auto outType = portData(connectionId.outNodeId,
+                                  PortType::Out,
+                                  connectionId.outPortIndex,
+                                  PortRole::DataType)
+                             .value<NodeDataType>();
+    const auto inType = portData(connectionId.inNodeId,
+                                 PortType::In,
+                                 connectionId.inPortIndex,
+                                 PortRole::DataType)
+                            .value<NodeDataType>();
+
     setPortData(connectionId.inNodeId,
                 PortType::In,
                 connectionId.inPortIndex,
-                portDataToPropagate,
+                adaptPortDataForInput(portDataToPropagate, outType, inType),
                 PortRole::Data);
 }
 
@@ -700,9 +750,17 @@ void DataFlowGraphModel::onOutPortDataUpdated(NodeId const nodeId, PortIndex con
                                                                     portIndex);
 
     QVariant const portDataToPropagate = portData(nodeId, PortType::Out, portIndex, PortRole::Data);
+    const auto outType = portData(nodeId, PortType::Out, portIndex, PortRole::DataType)
+                             .value<NodeDataType>();
 
     for (auto const &cn : connected) {
-        setPortData(cn.inNodeId, PortType::In, cn.inPortIndex, portDataToPropagate, PortRole::Data);
+        const auto inType = portData(cn.inNodeId, PortType::In, cn.inPortIndex, PortRole::DataType)
+                                .value<NodeDataType>();
+        setPortData(cn.inNodeId,
+                    PortType::In,
+                    cn.inPortIndex,
+                    adaptPortDataForInput(portDataToPropagate, outType, inType),
+                    PortRole::Data);
     }
 }
 

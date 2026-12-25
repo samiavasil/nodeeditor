@@ -85,6 +85,7 @@ set(QT_NODES_CORE_SOURCE_FILES
 
 set(QT_NODES_CORE_HEADER_FILES
   include/QtNodes/internal/AbstractGraphModel.hpp
+  include/QtNodes/internal/ArrayData.hpp
   include/QtNodes/internal/Compiler.hpp
   include/QtNodes/internal/ConnectionIdHash.hpp
   include/QtNodes/internal/ConnectionIdUtils.hpp
